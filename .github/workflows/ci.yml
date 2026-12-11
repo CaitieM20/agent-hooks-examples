@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  csharp:
+    name: C# examples
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: csharp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore
+        run: dotnet restore SupportAgent.sln
+      - name: Check formatting
+        run: dotnet format SupportAgent.sln --verify-no-changes --no-restore
+      - name: Build
+        run: dotnet build SupportAgent.sln --no-restore -c Release -warnaserror
+      - name: Test
+        run: dotnet test SupportAgent.sln --no-build -c Release --logger "console;verbosity=normal"
+      - name: Run SupportAgent (scripted approval)
+        run: dotnet run --project SupportAgent --no-build -c Release -- --approver approve --audit audit.jsonl
+      - name: Check audit log
+        run: test "$(wc -l < audit.jsonl)" -eq 10
